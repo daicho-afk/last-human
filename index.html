@@ -84,6 +84,10 @@ clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);transition:transf
 .btn.ghost{background:#1b1b21;color:#ccc;filter:none}
 .btnrow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:26px}
 .endbtns{margin:16px auto 4px;max-width:640px}
+.btn.adbtn{max-width:92vw;font-size:15px;letter-spacing:.1em;line-height:1.3;background:linear-gradient(90deg,#8a5a00,#ffb340);color:#120c02;filter:drop-shadow(0 0 16px rgba(255,179,64,.55))}
+.btn.adbtn::before{content:'AD';display:inline-block;margin-right:10px;padding:3px 6px;border:1px solid currentColor;font-size:11px;letter-spacing:.12em;vertical-align:2px}
+.btn.adbtn[disabled]{opacity:.55;pointer-events:none}
+.adrow{margin-top:18px}
 
 #title h1{font:800 clamp(56px,15vw,140px)/.86 var(--disp);letter-spacing:.03em;color:#f4f4f6;text-shadow:0 0 40px rgba(255,31,61,.35);animation:flick 5s infinite}
 #title h1 span{display:block;color:var(--red);text-shadow:0 0 34px rgba(255,31,61,.85)}
@@ -239,6 +243,7 @@ body.touch .kbonly,body:not(.touch) .touchonly{display:none!important}
     <div class="luhead" id="luTitle">LEVEL UP</div>
     <div class="lusub" id="luSub" data-t>Choose one upgrade</div>
     <div id="choices"></div>
+    <div class="btnrow adrow"><button class="btn adbtn hidden" id="btnReroll"></button></div>
   </div>
 </div>
 
@@ -292,6 +297,7 @@ body.touch .kbonly,body:not(.touch) .touchonly{display:none!important}
       <div><b id="esBoss">0</b><span data-t>BOSSES</span></div>
     </div>
     <div class="btnrow endbtns">
+      <button class="btn adbtn hidden" id="btnRevive"></button>
       <button class="btn" id="btnRetry" data-t>RETRY</button>
       <button class="btn ghost" id="btnTitle" data-t>MAIN MENU</button>
     </div>
@@ -324,6 +330,7 @@ const hook = n => { try { if (window.LH_HOOK) window.LH_HOOK(n); } catch (e) {} 
 let LANG = 'en';
 try { const v = LHS.get('lastHumanLang'); LANG = v === 'ja' || v === 'en' ? v : /^ja/i.test(window.LH_LANG || navigator.language || '') ? 'ja' : 'en'; } catch (e) {}
 const JA = {
+  'WATCH AD: REVIVE WITH 50% HP': '広告を見て復活（HP50%）', 'WATCH AD: NEW UPGRADE CHOICES': '広告を見て強化を引き直す', 'Second chance. Make it count.': 'もう一度だけチャンスがある',
   'DEPLOY': '出撃する', 'SETTINGS': '設定', 'RESUME': '再開する', 'MAIN MENU': 'タイトルへ', 'RETRY': 'リトライ', 'TEST': 'テスト再生', 'CLOSE': '閉じる', 'Language': '言語',
   'The world has fallen. You are the only one left.<br>Hold out for 15 minutes against the endless dead.': '世界は崩壊した。生き残ったのは、お前ひとり。<br>押し寄せる死者の群れの中で、15分間、生き延びろ。',
   'WASD / Arrow keys<br>Drag anywhere on mobile': 'WASD / 矢印キー<br>スマホは画面をドラッグ',
@@ -557,8 +564,8 @@ window.addEventListener('keydown', e => {
   if (state === 'play' && (k === 'q' || k === 'e')) { cycleWeapon(k === 'e' ? 1 : -1); return; }
   if (state === 'play' && k >= '1' && k <= '5') { const w = G.weapons[+k - 1]; if (w) selectWeapon(w.id); return; }
   if (k === '-' || k === '=' || k === '+') { if (R3.on) { R3.setZoom(R3.zoom * (k === '-' ? 1.1 : .9)); resize(); } return; }
-  if (k === 'p') { togglePause(); return; }
-  if ((k === 'enter' || k === ' ') && (state === 'title' || state === 'end')) { startGame(); return; }
+  if (k === 'p') { togglePause(true); return; }
+  if ((k === 'enter' || k === ' ') && (state === 'title' || state === 'end')) { if (state === 'end') retryGame(); else startGame(); return; }
   keys.add(k);
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -2509,7 +2516,7 @@ function rollLegend() {
   const pool = LEGENDS.filter(l => l.id !== 'L_arms' || G.weapons.some(w => w.lv < CFG.MAX_WEAPON_LV)).map(l => ({ w: 1, key: l.id, cls: 'legend', tag: 'LEGENDARY', name: T(l.name), desc: T(l.desc), icon: l.icon, foot: '', apply: () => { l.apply(G.p); G.stacks[l.id] = (G.stacks[l.id] || 0) + 1; } }));
   return weighted(pool, 3);
 }
-function openChoice(kind) {
+function openChoice(kind, rerolled) {
   state = 'choice'; G.choiceKind = kind; resetInput(); $('banner').classList.remove('show');
   const opts = kind === 'legend' ? rollLegend() : rollUpgrades();
   G.choiceOpts = opts; G.choiceAt = performance.now();
@@ -2523,6 +2530,8 @@ function openChoice(kind) {
     box.appendChild(b);
   });
   show('levelup', true);
+  const rr = $('btnReroll'), canRr = !rerolled && rewardedOK();
+  rr.classList.toggle('hidden', !canRr); rr.disabled = false; rr.textContent = T('WATCH AD: NEW UPGRADE CHOICES');
   Sfx.ev(kind === 'legend' ? 'legend' : 'levelup');
 }
 function choose(o, force) {
@@ -2540,13 +2549,60 @@ function nextChoice() {
   if (state !== 'play') return;
   if (G.pendingLegend > 0) openChoice('legend'); else if (G.pendingLevels > 0) openChoice('level');
 }
-function togglePause() {
-  if (state === 'play') { state = 'pause'; resetInput(); show('pause', true); hook('pause'); }
+function togglePause(user) {
+  if (state === 'play') { state = 'pause'; resetInput(); show('pause', true); hook('pause'); if (user) adShow('pause'); }
   else if (state === 'pause') { state = 'play'; show('pause', false); hook('resume'); }
 }
 function loadBest() { try { return JSON.parse(LHS.get('lastHumanBest') || 'null'); } catch (e) { return null; } }
 function saveBest(b) { try { LHS.set('lastHumanBest', JSON.stringify(b)); } catch (e) {} }
 function showBest() { const b = loadBest(); $('best').textContent = !b ? '' : LANG === 'ja' ? `BEST ― 生存 ${fmtTime(b.t)} ／ 撃破 ${b.k} ／ LV ${b.l}${b.w ? ' ／ クリア済' : ''}` : `BEST — Survived ${fmtTime(b.t)} / Kills ${b.k} / LV ${b.l}${b.w ? ' / Cleared' : ''}`; }
+
+/* ---------------- 広告（Playgama版のみ。window.LH_ADS が無い環境では何も出さない） ----------------
+   全画面広告は区切り（結果画面・リトライ・タイトルへ・ポーズ）でだけ呼ぶ。間隔は Bridge が決める。
+   報酬つき広告は、ボタンを押したときだけ。復活は1プレイ1回、引き直しは1画面1回。 */
+let platPaused = false, adBusy = false;
+const ADS = () => window.LH_ADS || null;
+function rewardedOK() { const a = ADS(); try { return !!(a && a.rewardedOK()); } catch (e) { return false; } }
+function canRevive() { return !!(G && !G.win && !G.revived && rewardedOK()); }
+function adShow(place) { const a = ADS(); if (!a || adBusy) return; try { a.interstitial(place); } catch (e) {} }
+// リトライ前の全画面広告: 広告が閉じてからゲームを始める（プレイ中に広告を割り込ませない）
+function retryGame() {
+  const a = ADS(); if (adBusy) return;
+  if (!a || state !== 'end') { startGame(); return; }
+  adBusy = true; let done = false;
+  const go = () => { if (done) return; done = true; adBusy = false; if (state === 'end') startGame(); };
+  try { Promise.resolve(a.interstitial('retry')).then(go, go); } catch (e) { go(); }
+  setTimeout(go, 90000);
+}
+function watchRewarded(place, btn, after) {
+  const a = ADS(); if (!a || adBusy) return;
+  adBusy = true; btn.disabled = true;
+  let p; try { p = Promise.resolve(a.rewarded(place)); } catch (e) { p = Promise.resolve(false); }
+  p.catch(() => false).then(ok => { adBusy = false; btn.disabled = false; after(!!ok); });
+}
+function revive() {
+  const p = G.p; G.revived = true;
+  p.hp = Math.max(1, Math.ceil(p.maxHp * .5)); p.inv = 3;
+  for (const e of G.enemies) {
+    if (e.dead || e.type === 'boss') continue;
+    const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 280) killEnemy(e, dx / d, dy / d);
+  }
+  ring(p.x, p.y, 300, .6, 'rgba(255,179,64,', 6); G.shake = Math.max(G.shake, 10);
+  state = 'play'; resetInput(); show('end', false); show('hud', true); updateHUD();
+  banner('REVIVED', T('Second chance. Make it count.'));
+  Sfx.ev('legend'); hook('revive');
+}
+$('btnRevive').addEventListener('click', () => {
+  if (state !== 'end' || !canRevive() || performance.now() - (G.endAt || 0) < 600) return;
+  const b = $('btnRevive');
+  watchRewarded('revive', b, ok => { if (ok && state === 'end') revive(); else b.classList.add('hidden'); });
+});
+$('btnReroll').addEventListener('click', () => {
+  if (state !== 'choice' || performance.now() - G.choiceAt < 600) return;
+  const b = $('btnReroll');
+  watchRewarded('reroll', b, ok => { if (ok && state === 'choice') openChoice(G.choiceKind, true); else b.classList.add('hidden'); });
+});
 
 function endGame(win) {
   if (state === 'end') return;
@@ -2565,6 +2621,10 @@ function endGame(win) {
   if (!b || G.t > b.t || (G.t === b.t && G.kills > b.k)) saveBest({ t: Math.floor(G.t), k: G.kills, l: G.level, w: win || (b && b.w) || false });
   else if (win && !b.w) { b.w = true; saveBest(b); }
   show('pause', false); show('levelup', false); show('end', true);
+  G.endAt = performance.now();
+  const offer = !win && canRevive(), rv = $('btnRevive');
+  rv.classList.toggle('hidden', !offer); rv.disabled = false; rv.textContent = T('WATCH AD: REVIVE WITH 50% HP');
+  if (!offer) adShow('game_over');
   Sfx.ev(win ? 'win' : 'gameover');
 }
 function startGame() {
@@ -2579,6 +2639,7 @@ function startGame() {
   hook('start');
 }
 function toTitle() {
+  if (state === 'end' || state === 'pause') adShow('menu');
   if (state !== 'title') hook('menu');
   state = 'title'; resetInput(); show('pv', false); R3.setZoom(1); resize();
   show('end', false); show('pause', false); show('levelup', false); show('settings', false); show('hud', false); show('title', true);
@@ -2610,11 +2671,11 @@ window.addEventListener('wheel', e => { if (R3.on && (state === 'play' || state 
 $('wbar').addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-w]') : null; if (b) selectWeapon(b.getAttribute('data-w')); });
 document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-lang]') : null; if (b) setLang(b.getAttribute('data-lang')); });
 $('btnStart').addEventListener('click', startGame);
-$('btnRetry').addEventListener('click', startGame);
+$('btnRetry').addEventListener('click', retryGame);
 $('btnTitle').addEventListener('click', toTitle);
 $('btnQuit').addEventListener('click', toTitle);
 $('btnResume').addEventListener('click', togglePause);
-$('btnPause').addEventListener('click', togglePause);
+$('btnPause').addEventListener('click', () => togglePause(true));
 /* ---------------- 音響設定 ---------------- */
 const VOLS = [['volMaster', 'master'], ['volBgm', 'bgm'], ['volSfx', 'sfx'], ['volAmb', 'amb']];
 function syncAudioUI() {
@@ -2660,7 +2721,7 @@ syncAudioUI();
 let lastT = 0, r3Err = 0;
 function frame(now) {
   const dt = Math.min((now - lastT) / 1000 || 0, 1 / 30); lastT = now; clock += dt;
-  if (state === 'play') { update(dt); if (state !== 'title') updateHUD(); } else if (state === 'preview') previewStep(dt);
+  if (state === 'play' && !platPaused) { update(dt); if (state !== 'title') updateHUD(); } else if (state === 'preview') previewStep(dt);
   Sfx.tick(state);
   // 3D描画で例外が出ても1回では諦めず、続けて失敗したときだけ2D表示へ切り替える
   if (R3.on) { try { R3.render(dt); overlay(); r3Err = 0; } catch (e) { console.error(e); if (++r3Err >= 4) { R3.fail(e); resize(); gfxState(); } else render(); } } else render();
@@ -2687,6 +2748,7 @@ window.__LH = {
   get G() { return G; }, get state() { return state; },
   start: startGame, step(dt) { clock += dt; if (state === 'play') { update(dt); updateHUD(); } }, render,
   move(x, y, run) { testMove.on = true; testMove.x = x; testMove.y = y; testMove.run = !!run; }, pick(i) { const o = G.choiceOpts[i]; if (o) choose(o, true); },
+  platform(o) { platPaused = !!(o && o.paused); if (platPaused) resetInput(); Sfx.setPlatMute(!!(o && o.muted)); },
   toTitle, togglePause, Sfx, R3, setLang, OPT, surfaceAt, spawnEnemy, hold, get lang() { return LANG; }, selectWeapon, cycleWeapon, cellDesc, collide,
 };
 })();
