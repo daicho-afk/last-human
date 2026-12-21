@@ -87,7 +87,6 @@ clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);transition:transf
 .btn.adbtn{max-width:92vw;font-size:15px;letter-spacing:.1em;line-height:1.3;background:linear-gradient(90deg,#8a5a00,#ffb340);color:#120c02;filter:drop-shadow(0 0 16px rgba(255,179,64,.55))}
 .btn.adbtn::before{content:'AD';display:inline-block;margin-right:10px;padding:3px 6px;border:1px solid currentColor;font-size:11px;letter-spacing:.12em;vertical-align:2px}
 .btn.adbtn[disabled]{opacity:.55;pointer-events:none}
-.adrow{margin-top:18px}
 
 #title h1{font:800 clamp(56px,15vw,140px)/.86 var(--disp);letter-spacing:.03em;color:#f4f4f6;text-shadow:0 0 40px rgba(255,31,61,.35);animation:flick 5s infinite}
 #title h1 span{display:block;color:var(--red);text-shadow:0 0 34px rgba(255,31,61,.85)}
@@ -243,7 +242,6 @@ body.touch .kbonly,body:not(.touch) .touchonly{display:none!important}
     <div class="luhead" id="luTitle">LEVEL UP</div>
     <div class="lusub" id="luSub" data-t>Choose one upgrade</div>
     <div id="choices"></div>
-    <div class="btnrow adrow"><button class="btn adbtn hidden" id="btnReroll"></button></div>
   </div>
 </div>
 
@@ -330,7 +328,7 @@ const hook = n => { try { if (window.LH_HOOK) window.LH_HOOK(n); } catch (e) {} 
 let LANG = 'en';
 try { const v = LHS.get('lastHumanLang'); LANG = v === 'ja' || v === 'en' ? v : /^ja/i.test(window.LH_LANG || navigator.language || '') ? 'ja' : 'en'; } catch (e) {}
 const JA = {
-  'WATCH AD: REVIVE WITH 50% HP': '広告を見て復活（HP50%）', 'WATCH AD: NEW UPGRADE CHOICES': '広告を見て強化を引き直す', 'Second chance. Make it count.': 'もう一度だけチャンスがある',
+  'WATCH AD: REVIVE WITH 50% HP': '広告を見て復活（HP50%）', 'Second chance. Make it count.': 'もう一度だけチャンスがある',
   'DEPLOY': '出撃する', 'SETTINGS': '設定', 'RESUME': '再開する', 'MAIN MENU': 'タイトルへ', 'RETRY': 'リトライ', 'TEST': 'テスト再生', 'CLOSE': '閉じる', 'Language': '言語',
   'The world has fallen. You are the only one left.<br>Hold out for 15 minutes against the endless dead.': '世界は崩壊した。生き残ったのは、お前ひとり。<br>押し寄せる死者の群れの中で、15分間、生き延びろ。',
   'WASD / Arrow keys<br>Drag anywhere on mobile': 'WASD / 矢印キー<br>スマホは画面をドラッグ',
@@ -2516,7 +2514,7 @@ function rollLegend() {
   const pool = LEGENDS.filter(l => l.id !== 'L_arms' || G.weapons.some(w => w.lv < CFG.MAX_WEAPON_LV)).map(l => ({ w: 1, key: l.id, cls: 'legend', tag: 'LEGENDARY', name: T(l.name), desc: T(l.desc), icon: l.icon, foot: '', apply: () => { l.apply(G.p); G.stacks[l.id] = (G.stacks[l.id] || 0) + 1; } }));
   return weighted(pool, 3);
 }
-function openChoice(kind, rerolled) {
+function openChoice(kind) {
   state = 'choice'; G.choiceKind = kind; resetInput(); $('banner').classList.remove('show');
   const opts = kind === 'legend' ? rollLegend() : rollUpgrades();
   G.choiceOpts = opts; G.choiceAt = performance.now();
@@ -2530,8 +2528,6 @@ function openChoice(kind, rerolled) {
     box.appendChild(b);
   });
   show('levelup', true);
-  const rr = $('btnReroll'), canRr = !rerolled && rewardedOK();
-  rr.classList.toggle('hidden', !canRr); rr.disabled = false; rr.textContent = T('WATCH AD: NEW UPGRADE CHOICES');
   Sfx.ev(kind === 'legend' ? 'legend' : 'levelup');
 }
 function choose(o, force) {
@@ -2559,7 +2555,7 @@ function showBest() { const b = loadBest(); $('best').textContent = !b ? '' : LA
 
 /* ---------------- 広告（Playgama版のみ。window.LH_ADS が無い環境では何も出さない） ----------------
    全画面広告は区切り（結果画面・リトライ・タイトルへ・ポーズ）でだけ呼ぶ。間隔は Bridge が決める。
-   報酬つき広告は、ボタンを押したときだけ。復活は1プレイ1回、引き直しは1画面1回。 */
+   報酬つき広告は、ボタンを押したときだけ。復活は1プレイ1回。 */
 let platPaused = false, adBusy = false;
 const ADS = () => window.LH_ADS || null;
 function rewardedOK() { const a = ADS(); try { return !!(a && a.rewardedOK()); } catch (e) { return false; } }
@@ -2597,11 +2593,6 @@ $('btnRevive').addEventListener('click', () => {
   if (state !== 'end' || !canRevive() || performance.now() - (G.endAt || 0) < 600) return;
   const b = $('btnRevive');
   watchRewarded('revive', b, ok => { if (ok && state === 'end') revive(); else b.classList.add('hidden'); });
-});
-$('btnReroll').addEventListener('click', () => {
-  if (state !== 'choice' || performance.now() - G.choiceAt < 600) return;
-  const b = $('btnReroll');
-  watchRewarded('reroll', b, ok => { if (ok && state === 'choice') openChoice(G.choiceKind, true); else b.classList.add('hidden'); });
 });
 
 function endGame(win) {
