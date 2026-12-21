@@ -1,0 +1,20 @@
+{
+    "advertisement": {
+        "interstitial": {
+            "placementFallback": "game_over",
+            "placements": [
+                { "id": "game_over" },
+                { "id": "retry" },
+                { "id": "pause" },
+                { "id": "menu" }
+            ]
+        },
+        "rewarded": {
+            "preloadOnStart": "revive",
+            "placementFallback": "revive",
+            "placements": [
+                { "id": "revive" }
+            ]
+        }
+    }
+}

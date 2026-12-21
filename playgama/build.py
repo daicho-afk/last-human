@@ -24,6 +24,7 @@ def main():
     os.makedirs(OUT)
     open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(html)
     shutil.copy(os.path.join(ROOT, 'three.min.js'), OUT)
+    shutil.copy(os.path.join(ROOT, 'playgama', 'playgama-bridge-config.json'), OUT)
     z = os.path.join(ROOT, 'dist', 'last-human-playgama.zip')
     with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as f:
         for n in sorted(os.listdir(OUT)):
