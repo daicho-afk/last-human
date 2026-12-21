@@ -444,7 +444,7 @@ const WEAPONS = {
   rifle: {
     name: 'Assault Rifle', icon: 'rifle', desc: 'Rapid fire that grinds down the horde.',
     ups: ['Damage & fire rate up', 'Damage & fire rate up', 'Pierce +1', 'Damage & fire rate up', 'Damage & fire rate up'],
-    stats: l => ({ dmg: 6.5 * (1 + .18 * (l - 1)), rate: 7 * (1 + .1 * (l - 1)), range: 560, speed: 860, pierce: l >= 4 ? 1 : 0, spread: .13 }),
+    stats: l => ({ dmg: 5.5 * (1 + .15 * (l - 1)), rate: 6 * (1 + .08 * (l - 1)), range: 520, speed: 860, pierce: l >= 4 ? 1 : 0, spread: .16 }),
     fire(s, p) {
       const n = 1 + p.extraProj;
       for (let i = 0; i < n; i++) fireBullet(p.aim + (i - (n - 1) / 2) * .07 + rand(-s.spread / 2, s.spread / 2), s.speed, s.dmg, s.range, s.pierce, 30, '#ff7a8a', 16, 2);
@@ -1164,8 +1164,8 @@ function killEnemy(e, nx, ny) {
   if (e.type === 'boss') { bossDead(e); return; }
   dropGem(e.x, e.y, e.xp);
   const r = Math.random();
-  if (r < (e.type === 'tank' ? .05 : .006)) G.items.push({ x: e.x, y: e.y, type: 'med', t: 0 });
-  else if (r > .9975) G.items.push({ x: e.x, y: e.y, type: 'mag', t: 0 });
+  if (r < (e.type === 'tank' ? .025 : .003)) G.items.push({ x: e.x, y: e.y, type: 'med', t: 0 });
+  else if (r > .99875) G.items.push({ x: e.x, y: e.y, type: 'mag', t: 0 });
   if (e.type === 'tank') { G.shake = Math.max(G.shake, 6); Sfx.ev('tankDie', e); }
   else Sfx.ev('die', e);
 }
